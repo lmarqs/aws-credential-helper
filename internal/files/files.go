@@ -1,0 +1,116 @@
+// Package files reads and changes the files of a person's computer.
+package files
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+)
+
+// Folder returns the value of an environment variable, or a folder under home when it is not set.
+func Folder(variable string, underHome ...string) (string, error) {
+	if value := os.Getenv(variable); value != "" {
+		return value, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(append([]string{home}, underHome...)...), nil
+}
+
+// Read returns no text for a file that does not exist.
+func Read(path string) (string, error) {
+	content, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("could not read %s: %w", path, err)
+	}
+	return string(content), nil
+}
+
+func Program(name string) (string, error) {
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return "", fmt.Errorf("%s is not in your PATH", name)
+	}
+	return path, nil
+}
+
+// Update never prints the contents, which can hold credentials.
+func Update(out io.Writer, tool, path, before, after string, dryRun bool) error {
+	if before == after {
+		_, err := fmt.Fprintf(out, "%s: nothing to change in %s\n", tool, path)
+		return err
+	}
+	if dryRun {
+		_, err := fmt.Fprintf(out, "%s: dry run, %s not changed\n", tool, path)
+		return err
+	}
+	backup, err := replace(path, before, after)
+	if err != nil {
+		return fmt.Errorf("could not change %s: %w", path, err)
+	}
+	if backup != "" {
+		if _, err := fmt.Fprintf(out, "%s: backup in %s\n", tool, backup); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintf(out, "%s: updated %s\n", tool, path)
+	return err
+}
+
+// replace swaps the file in one step and returns its backup. It follows a symlink, so a dotfiles repository stays linked.
+func replace(path, before, after string) (string, error) {
+	target, mode, backup := path, fs.FileMode(0o600), ""
+	switch info, err := os.Stat(path); {
+	case err == nil:
+		mode = info.Mode().Perm()
+		if target, err = filepath.EvalSymlinks(path); err != nil {
+			return "", err
+		}
+		pattern := fmt.Sprintf("%s.bak-%s-*", filepath.Base(path), time.Now().Format("20060102150405"))
+		if backup, err = write(filepath.Dir(path), pattern, before, mode); err != nil {
+			return "", err
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return "", err
+	default:
+		if link, err := os.Readlink(path); err == nil {
+			target = link
+			if !filepath.IsAbs(link) {
+				target = filepath.Join(filepath.Dir(path), link)
+			}
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			return "", err
+		}
+	}
+	written, err := write(filepath.Dir(target), filepath.Base(target)+".new-*", after, mode)
+	if err != nil {
+		return "", err
+	}
+	if err := os.Rename(written, target); err != nil {
+		return "", errors.Join(err, os.Remove(written))
+	}
+	return backup, nil
+}
+
+func write(folder, pattern, text string, mode fs.FileMode) (string, error) {
+	file, err := os.CreateTemp(folder, pattern)
+	if err != nil {
+		return "", err
+	}
+	_, err = file.WriteString(text)
+	if err := errors.Join(err, file.Chmod(mode), file.Close()); err != nil {
+		return "", errors.Join(err, os.Remove(file.Name()))
+	}
+	return file.Name(), nil
+}
