@@ -8,8 +8,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/lmarqs/aws-credential-helper/internal/aws"
 	"github.com/lmarqs/aws-credential-helper/internal/settings"
 	"github.com/lmarqs/aws-credential-helper/internal/tools/docker"
+	"github.com/lmarqs/aws-credential-helper/internal/tools/git"
+	"github.com/lmarqs/aws-credential-helper/internal/tools/kubectl"
+	"github.com/lmarqs/aws-credential-helper/internal/tools/pnpm"
+	"github.com/lmarqs/aws-credential-helper/internal/tools/uv"
 )
 
 const usage = `usage: aws-credential-helper link [tool...] [--dry-run]
@@ -25,11 +30,23 @@ type tool struct {
 	link       func(dryRun bool) error
 }
 
-func tools(_ context.Context, s settings.Settings) []tool {
+func tools(ctx context.Context, s settings.Settings) []tool {
 	return []tool{
 		{"docker", len(s.ECR) > 0,
 			func() (bool, error) { return docker.IsLinked(s.ECR) },
 			func(dryRun bool) error { return docker.Link(os.Stdout, s.ECR, dryRun) }},
+		{"pnpm", len(s.NPM) > 0,
+			func() (bool, error) { return pnpm.IsLinked(s.NPM) },
+			func(dryRun bool) error { return pnpm.Link(os.Stdout, s.NPM, dryRun) }},
+		{"uv", len(s.PyPI) > 0,
+			func() (bool, error) { return uv.IsLinked(s.PyPI) },
+			func(dryRun bool) error { return uv.Link(os.Stdout, s.PyPI, dryRun) }},
+		{"kubectl", len(s.EKS) > 0,
+			func() (bool, error) { return kubectl.IsLinked(s.EKS) },
+			func(dryRun bool) error { return kubectl.Link(ctx, os.Stdout, s.EKS, aws.New(), dryRun) }},
+		{"git", len(s.CodeCommit) > 0,
+			func() (bool, error) { return git.IsLinked(s.CodeCommit) },
+			func(dryRun bool) error { return git.Link(os.Stdout, s.CodeCommit, dryRun) }},
 	}
 }
 
