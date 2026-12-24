@@ -1,0 +1,136 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/lmarqs/aws-credential-helper/internal/settings"
+	"github.com/lmarqs/aws-credential-helper/internal/tools/docker"
+)
+
+const usage = `usage: aws-credential-helper link [tool...] [--dry-run]
+       aws-credential-helper status [tool...]
+
+tools: docker, pnpm, uv, kubectl, git
+       by default, those with a section in the settings, but link leaves kubectl out`
+
+type tool struct {
+	name       string
+	configured bool
+	isLinked   func() (bool, error)
+	link       func(dryRun bool) error
+}
+
+func tools(_ context.Context, s settings.Settings) []tool {
+	return []tool{
+		{"docker", len(s.ECR) > 0,
+			func() (bool, error) { return docker.IsLinked(s.ECR) },
+			func(dryRun bool) error { return docker.Link(os.Stdout, s.ECR, dryRun) }},
+	}
+}
+
+func runCommand(ctx context.Context, args []string) error {
+	command := first(args)
+	switch command {
+	case "-h", "--help":
+		fmt.Println(usage)
+		return nil
+	case "link", "status":
+	default:
+		return errors.New(usage)
+	}
+	names, dryRun, err := parse(command, args[1:])
+	if err != nil {
+		return err
+	}
+	loaded, err := settings.Load()
+	if err != nil {
+		return err
+	}
+	chosen, err := choose(tools(ctx, loaded), names)
+	if err != nil {
+		return err
+	}
+	if command == "status" {
+		return status(chosen)
+	}
+	return link(chosen, len(names) > 0, dryRun)
+}
+
+// parse reads the options by hand, because the flag package stops at the first tool.
+func parse(command string, args []string) (names []string, dryRun bool, err error) {
+	for _, arg := range args {
+		switch {
+		case arg == "--dry-run" && command == "link":
+			dryRun = true
+		case strings.HasPrefix(arg, "-"):
+			return nil, false, fmt.Errorf("unknown option: %s", arg)
+		default:
+			names = append(names, arg)
+		}
+	}
+	return names, dryRun, nil
+}
+
+func choose(all []tool, names []string) ([]tool, error) {
+	path, err := settings.Path()
+	if err != nil {
+		return nil, err
+	}
+	var chosen []tool
+	for _, name := range names {
+		index := slices.IndexFunc(all, func(t tool) bool { return t.name == name })
+		if index < 0 {
+			return nil, fmt.Errorf("unknown tool: %s", name)
+		}
+		if !all[index].configured {
+			return nil, fmt.Errorf("nothing for %s in %s", name, path)
+		}
+		chosen = append(chosen, all[index])
+	}
+	if len(names) > 0 {
+		return chosen, nil
+	}
+	for _, t := range all {
+		if t.configured {
+			chosen = append(chosen, t)
+		}
+	}
+	if len(chosen) == 0 {
+		return nil, fmt.Errorf("nothing configured in %s", path)
+	}
+	return chosen, nil
+}
+
+func status(chosen []tool) error {
+	for _, t := range chosen {
+		linked, err := t.isLinked()
+		if err != nil {
+			return err
+		}
+		state := "unlinked"
+		if linked {
+			state = "linked"
+		}
+		fmt.Printf("%-9s %s\n", t.name, state)
+	}
+	return nil
+}
+
+func link(chosen []tool, named, dryRun bool) error {
+	for _, t := range chosen {
+		// Its login can often change a cluster, so kubectl is linked only by name.
+		if t.name == "kubectl" && !named {
+			fmt.Println("kubectl: left out, to include it run: aws-credential-helper link kubectl")
+			continue
+		}
+		if err := t.link(dryRun); err != nil {
+			return err
+		}
+	}
+	return nil
+}
