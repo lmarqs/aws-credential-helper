@@ -1,0 +1,20 @@
+version: "2"
+linters:
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        credential:
+          files: ["**/internal/credential/*.go"]
+          deny:
+            - pkg: github.com/lmarqs/aws-credential-helper/internal
+              desc: credential holds the rules and depends on no other package here
+            - pkg: github.com/aws
+              desc: credential does not know the AWS SDK
+        tools:
+          files: ["**/internal/tools/**/*.go"]
+          deny:
+            - pkg: github.com/lmarqs/aws-credential-helper/internal/aws
+              desc: tools use the interfaces in internal/credential
+            - pkg: github.com/lmarqs/aws-credential-helper/internal/tools
+              desc: tools do not import each other
