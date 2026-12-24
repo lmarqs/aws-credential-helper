@@ -33,7 +33,7 @@ jobs:
           install_args: go goreleaser
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
 
       # Reads the commits, and makes the tag and the GitHub release when they need one.
       - run: npx --yes semantic-release@26.0.3
