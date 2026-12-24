@@ -25,32 +25,30 @@ const usage = `usage: aws-credential-helper link [tool...] [--dry-run]
        aws-credential-helper version
 
 tools: docker, pnpm, uv, kubectl, git
-       by default, those with a section in the settings, but link leaves kubectl out`
+       by default, those with a section in the settings`
 
 type tool struct {
 	name       string
 	configured bool
-	// onlyByName keeps a tool out of a plain "link", because its login can often change a cluster.
-	onlyByName bool
 	isLinked   func() (bool, error)
 	link       func(dryRun bool) error
 }
 
 func tools(ctx context.Context, s settings.Settings) []tool {
 	return []tool{
-		{"docker", len(s.ECR) > 0, false,
+		{"docker", len(s.ECR) > 0,
 			func() (bool, error) { return docker.IsLinked(s.ECR) },
 			func(dryRun bool) error { return docker.Link(os.Stdout, s.ECR, dryRun) }},
-		{"pnpm", len(s.NPM) > 0, false,
+		{"pnpm", len(s.NPM) > 0,
 			func() (bool, error) { return pnpm.IsLinked(s.NPM) },
 			func(dryRun bool) error { return pnpm.Link(os.Stdout, s.NPM, dryRun) }},
-		{"uv", len(s.PyPI) > 0, false,
+		{"uv", len(s.PyPI) > 0,
 			func() (bool, error) { return uv.IsLinked(s.PyPI) },
 			func(dryRun bool) error { return uv.Link(os.Stdout, s.PyPI, dryRun) }},
-		{"kubectl", len(s.EKS) > 0, true,
+		{"kubectl", len(s.EKS) > 0,
 			func() (bool, error) { return kubectl.IsLinked(s.EKS) },
 			func(dryRun bool) error { return kubectl.Link(ctx, os.Stdout, s.EKS, aws.New(), dryRun) }},
-		{"git", len(s.CodeCommit) > 0, false,
+		{"git", len(s.CodeCommit) > 0,
 			func() (bool, error) { return git.IsLinked(s.CodeCommit) },
 			func(dryRun bool) error { return git.Link(os.Stdout, s.CodeCommit, dryRun) }},
 	}
@@ -84,7 +82,7 @@ func runCommand(ctx context.Context, args []string) error {
 	if command == "status" {
 		return status(chosen)
 	}
-	return link(chosen, len(names) > 0, dryRun)
+	return link(chosen, dryRun)
 }
 
 // parse reads the options by hand, because the flag package stops at the first tool.
@@ -149,12 +147,8 @@ func status(chosen []tool) error {
 	return mistakes
 }
 
-func link(chosen []tool, named, dryRun bool) error {
+func link(chosen []tool, dryRun bool) error {
 	for _, t := range chosen {
-		if t.onlyByName && !named {
-			fmt.Printf("%[1]s: left out, to include it run: aws-credential-helper link %[1]s\n", t.name)
-			continue
-		}
 		if err := t.link(dryRun); err != nil {
 			return err
 		}

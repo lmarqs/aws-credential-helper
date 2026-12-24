@@ -142,10 +142,12 @@ func TestKubectlLinkFirstFile(t *testing.T) {
 	}
 }
 
-func TestKubectlLinkOnlyByName(t *testing.T) {
-	h := newHome(t, eksSettings)
-	got := h.link(t)
-	if got.stdout != "kubectl: left out, to include it run: aws-credential-helper link kubectl\n" || h.read(t, "kubeconfig") != "" {
-		t.Error(got)
+func TestLinkEveryTool(t *testing.T) {
+	h := newHome(t, ecrSettings+eksSettings)
+	h.write(t, "kubeconfig", "current-context: mine\n")
+	h.link(t)
+	h.wantStatus(t, "docker    linked\nkubectl   linked\n")
+	if current := h.kubeconfig(t, "kubeconfig").CurrentContext; current == nil || *current != "mine" {
+		t.Error(h.read(t, "kubeconfig"))
 	}
 }

@@ -5,14 +5,14 @@ keywords: [unlink, backup, dry-run]
 ---
 # `link`
 
-`link` writes the lines that make each tool call the helper. Run it once on each computer. After that, the tools call
-the helper by themselves.
+`link` writes the lines that make each tool call the helper. Sign in to AWS, and run it once on each computer. After
+that, the tools call the helper by themselves.
 
 ## Choose the tools
 
 | Command | What it links |
 | --- | --- |
-| `aws-credential-helper link` | Every tool with a section in the [settings](settings.md), except [kubectl](kubectl.md) |
+| `aws-credential-helper link` | Every tool with a section in the [settings](settings.md) |
 | `aws-credential-helper link docker uv` | Only the tools you name |
 
 With `--dry-run`, it says what it would touch and changes nothing.

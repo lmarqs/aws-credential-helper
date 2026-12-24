@@ -1,5 +1,5 @@
 ---
-description: Explains how kubectl signs in to EKS clusters, and why it is linked only by name.
+description: Explains how kubectl signs in to EKS clusters, and what link adds for each one.
 audience: Whoever uses kubectl with EKS
 keywords: [kubeconfig, update-kubeconfig, Unauthorized]
 ---
@@ -11,8 +11,8 @@ you can use clusters in several accounts without changing the login.
 ## Set it up
 
 1. Add each cluster to `eks` in the [settings](settings.md).
-2. Run `aws-credential-helper link kubectl`. It asks AWS for the address of each new cluster, so sign in first, also for
-   `--dry-run`.
+2. Sign in to AWS, and run `aws-credential-helper link kubectl`. It asks AWS for the address and the certificate of each
+   new cluster, because kubectl needs them in its file.
 3. Choose the cluster by its name:
 
    ```bash
@@ -27,13 +27,7 @@ For each cluster:
 - The cluster, with its ARN as its name
 
 The file is `~/.kube/config`, or the first one in `KUBECONFIG`. Its comments and order stay, but its indentation can
-change.
-
-## Why a plain `link` leaves it out
-
-An early version linked kubectl with the rest. On a computer with no current cluster, it also made the last one in the
-list the current one, even one that the person could change. Now you ask for kubectl by name, and `link` never changes
-the current context.
+change. `link` never changes the current context.
 
 ## Change the region of a cluster
 
