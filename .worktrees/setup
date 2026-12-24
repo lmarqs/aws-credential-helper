@@ -4,10 +4,6 @@
 # installing dependencies and tools, and copying or creating untracked local files.
 set -eu
 
-# The main checkout, where untracked files such as .env live:
-# main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-# cp "$main/.env" .env
-
 mise trust
 mise install
 mise run setup

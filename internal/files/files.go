@@ -94,25 +94,19 @@ func replace(path, before, after string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if current, err := Read(target); err != nil {
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		return "", err
-	} else if current != before {
+	}
+	current, err := Read(target)
+	if err != nil {
+		return "", err
+	}
+	if current != before {
 		return "", errors.New("another program changed it meanwhile, run the command again")
 	}
-	mode, backup := fs.FileMode(0o600), ""
-	switch info, err := os.Stat(target); {
-	case err == nil:
-		mode = info.Mode().Perm()
-		pattern := fmt.Sprintf("%s.bak-%s-*", filepath.Base(path), time.Now().Format("20060102150405"))
-		if backup, err = write(filepath.Dir(path), pattern, before, mode); err != nil {
-			return "", err
-		}
-	case !errors.Is(err, fs.ErrNotExist):
+	saved, mode, err := backup(path, target, before)
+	if err != nil {
 		return "", err
-	default:
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-			return "", err
-		}
 	}
 	written, err := write(filepath.Dir(target), filepath.Base(target)+".new-*", after, mode)
 	if err != nil {
@@ -121,7 +115,21 @@ func replace(path, before, after string) (string, error) {
 	if err := os.Rename(written, target); err != nil {
 		return "", errors.Join(err, os.Remove(written))
 	}
-	return backup, nil
+	return saved, nil
+}
+
+// backup saves the text beside path, and returns the mode that the new file needs. A missing file has no backup.
+func backup(path, target, text string) (string, fs.FileMode, error) {
+	info, err := os.Stat(target)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", 0o600, nil
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	pattern := fmt.Sprintf("%s.bak-%s-*", filepath.Base(path), time.Now().Format("20060102150405"))
+	saved, err := write(filepath.Dir(path), pattern, text, info.Mode().Perm())
+	return saved, info.Mode().Perm(), err
 }
 
 // resolve follows symlinks, also when the last one points to a file that does not exist yet.
@@ -130,9 +138,9 @@ func resolve(path string) (string, error) {
 		if folder, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
 			path = filepath.Join(folder, filepath.Base(path))
 		}
-		link, err := os.Readlink(path)
-		if err != nil {
-			return path, nil // Not a symlink.
+		link, notALink := os.Readlink(path)
+		if notALink != nil {
+			return path, nil
 		}
 		if !filepath.IsAbs(link) {
 			link = filepath.Join(filepath.Dir(path), link)

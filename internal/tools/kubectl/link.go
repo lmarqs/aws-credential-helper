@@ -14,8 +14,7 @@ import (
 
 const helper = "aws-credential-helper-eks-kubectl"
 
-// file is one of the files that KUBECONFIG lists.
-type file struct {
+type listedFile struct {
 	path, text string
 	config     *kubeconfig
 }
@@ -62,17 +61,17 @@ func Link(ctx context.Context, out io.Writer, clusters []credential.Cluster, sou
 	return files.Update(out, "kubectl", first.path, first.text, after, dryRun)
 }
 
-func unlinked(listed []file, clusters []credential.Cluster) []credential.Cluster {
+func unlinked(listed []listedFile, clusters []credential.Cluster) []credential.Cluster {
 	var missing []credential.Cluster
 	for _, cluster := range clusters {
-		if !slices.ContainsFunc(listed, func(f file) bool { return f.config.isLinked(cluster) }) {
+		if !slices.ContainsFunc(listed, func(f listedFile) bool { return f.config.isLinked(cluster) }) {
 			missing = append(missing, cluster)
 		}
 	}
 	return missing
 }
 
-func conflict(listed []file, cluster credential.Cluster) error {
+func conflict(listed []listedFile, cluster credential.Cluster) error {
 	for _, f := range listed {
 		if f.config.has("contexts", cluster.Name) || f.config.has("users", cluster.Name) {
 			return fmt.Errorf("%s already has another context or user named %s", f.path, cluster.Name)
@@ -81,7 +80,7 @@ func conflict(listed []file, cluster credential.Cluster) error {
 	return nil
 }
 
-func read() ([]file, error) {
+func read() ([]listedFile, error) {
 	paths := slices.DeleteFunc(filepath.SplitList(os.Getenv("KUBECONFIG")), func(path string) bool { return path == "" })
 	if len(paths) == 0 {
 		home, err := os.UserHomeDir()
@@ -90,7 +89,7 @@ func read() ([]file, error) {
 		}
 		paths = []string{filepath.Join(home, ".kube", "config")}
 	}
-	var listed []file
+	var listed []listedFile
 	for _, path := range paths {
 		text, err := files.Read(path)
 		if err != nil {
@@ -100,7 +99,7 @@ func read() ([]file, error) {
 		if err != nil {
 			return nil, fmt.Errorf("could not read %s: %w", path, err)
 		}
-		listed = append(listed, file{path, text, config})
+		listed = append(listed, listedFile{path, text, config})
 	}
 	return listed, nil
 }

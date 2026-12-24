@@ -14,6 +14,9 @@ import (
 	"github.com/lmarqs/aws-credential-helper/internal/credential"
 )
 
+// tokenLifetime is one minute less than a cluster accepts, for a slow clock.
+const tokenLifetime = 14 * time.Minute
+
 // EKS returns a signed link to "who am I", which the cluster opens: https://github.com/kubernetes-sigs/aws-iam-authenticator
 func (s Source) EKS(ctx context.Context, cluster credential.Cluster) (credential.Credential, error) {
 	login := login{cluster.Name, cluster.Region, cluster.Profile}
@@ -34,9 +37,8 @@ func (s Source) EKS(ctx context.Context, cluster credential.Cluster) (credential
 		return credential.Credential{}, login.failed(err)
 	}
 	return credential.Credential{
-		Secret: credential.Secret("k8s-aws-v1." + base64.RawURLEncoding.EncodeToString([]byte(link.URL))),
-		// A cluster accepts the link for 15 minutes. One less leaves room for a slow clock.
-		Expires: s.Now().Add(14 * time.Minute),
+		Secret:  credential.Secret("k8s-aws-v1." + base64.RawURLEncoding.EncodeToString([]byte(link.URL))),
+		Expires: s.Now().Add(tokenLifetime),
 	}, nil
 }
 

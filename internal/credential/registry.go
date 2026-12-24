@@ -88,7 +88,6 @@ func (p Packages) HostName() string { return p.Host }
 func (r Registry) ProfileName() string { return r.Profile }
 func (p Packages) ProfileName() string { return p.Profile }
 
-// Find returns the entry with the host of a URL.
 func Find[E interface{ HostName() string }](entries []E, url string) (E, error) {
 	host := HostOf(url)
 	for _, entry := range entries {

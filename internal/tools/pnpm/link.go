@@ -23,9 +23,9 @@ func IsLinked(registries []credential.Packages) (bool, error) {
 	if _, err := only(registries); err != nil {
 		return false, err
 	}
-	wanted, err := settings(registries)
-	if err != nil {
-		return false, nil // The helper is not in the PATH.
+	wanted, helperNotInPath := settings(registries)
+	if helperNotInPath != nil {
+		return false, nil
 	}
 	_, text, err := read()
 	if err != nil {
@@ -66,13 +66,17 @@ func Link(out io.Writer, registries []credential.Packages, dryRun bool) error {
 			return fmt.Errorf("%s already sets %s", path, s.key)
 		}
 		if !found {
-			if after != "" && !strings.HasSuffix(after, "\n") {
-				after += "\n"
-			}
-			after += s.key + "=" + s.value + "\n"
+			after = addLine(after, s.key+"="+s.value)
 		}
 	}
 	return files.Update(out, "pnpm", path, before, after, dryRun)
+}
+
+func addLine(text, line string) string {
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	return text + line + "\n"
 }
 
 func settings(registries []credential.Packages) ([]setting, error) {

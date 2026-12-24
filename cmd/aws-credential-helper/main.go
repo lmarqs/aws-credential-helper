@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/lmarqs/aws-credential-helper/internal/aws"
@@ -22,33 +23,40 @@ import (
 )
 
 func main() {
-	ctx, args := context.Background(), os.Args[1:]
-	var err error
-	switch filepath.Base(os.Args[0]) {
-	case "docker-credential-aws-credential-helper", "aws-credential-helper-ecr-docker":
-		if err = answerDocker(ctx, args); err != nil {
-			// Docker shows a failed helper's stdout, not its stderr.
-			if !errors.Is(err, docker.ErrNotFound) {
-				err = fmt.Errorf("aws-credential-helper: %w", err)
-			}
-			fmt.Println(err)
-			os.Exit(1)
-		}
-	case "aws-credential-helper-codeartifact-pnpm":
-		err = answerPnpm(ctx)
-	case "aws-credential-helper-codeartifact-uv", "keyring":
-		err = answerUv(ctx, args)
-	case "aws-credential-helper-eks-kubectl":
-		err = answerKubectl(ctx, args)
-	case "aws-credential-helper-codecommit-git":
-		err = answerGit(ctx, args)
-	default:
-		err = runCommand(ctx, args)
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "aws-credential-helper:", err)
+	name := filepath.Base(os.Args[0])
+	if err := run(context.Background(), name, os.Args[1:]); err != nil {
+		report(name, err)
 		os.Exit(1)
 	}
+}
+
+func run(ctx context.Context, name string, args []string) error {
+	switch name {
+	case "docker-credential-aws-credential-helper", "aws-credential-helper-ecr-docker":
+		return answerDocker(ctx, args)
+	case "aws-credential-helper-codeartifact-pnpm":
+		return answerPnpm(ctx)
+	case "aws-credential-helper-codeartifact-uv", "keyring":
+		return answerUv(ctx, args)
+	case "aws-credential-helper-eks-kubectl":
+		return answerKubectl(ctx, args)
+	case "aws-credential-helper-codecommit-git":
+		return answerGit(ctx, args)
+	}
+	return runCommand(ctx, args)
+}
+
+func report(name string, err error) {
+	if errors.Is(err, docker.ErrNotFound) {
+		fmt.Println(err)
+		return
+	}
+	out := os.Stderr
+	// Docker shows a failed helper's stdout, not its stderr.
+	if strings.HasSuffix(name, "-ecr-docker") || strings.HasPrefix(name, "docker-credential-") {
+		out = os.Stdout
+	}
+	_, _ = fmt.Fprintln(out, "aws-credential-helper:", err)
 }
 
 func first(args []string) string {
@@ -58,13 +66,18 @@ func first(args []string) string {
 	return args[0]
 }
 
+// loadForGet leaves the settings out of the other actions, which have to work without the file.
+func loadForGet(args []string) (settings.Settings, error) {
+	if first(args) != "get" {
+		return settings.Settings{}, nil
+	}
+	return settings.Load()
+}
+
 func answerDocker(ctx context.Context, args []string) error {
-	var loaded settings.Settings
-	if first(args) == "get" {
-		var err error
-		if loaded, err = settings.Load(); err != nil {
-			return err
-		}
+	loaded, err := loadForGet(args)
+	if err != nil {
+		return err
 	}
 	return docker.Answer(ctx, first(args), os.Stdin, os.Stdout, loaded.ECR, aws.New())
 }
@@ -113,12 +126,9 @@ func answerKubectl(ctx context.Context, args []string) error {
 }
 
 func answerGit(ctx context.Context, args []string) error {
-	var loaded settings.Settings
-	if first(args) == "get" {
-		var err error
-		if loaded, err = settings.Load(); err != nil {
-			return err
-		}
+	loaded, err := loadForGet(args)
+	if err != nil {
+		return err
 	}
 	return git.Answer(ctx, first(args), os.Stdin, os.Stdout, loaded.CodeCommit, aws.New())
 }
