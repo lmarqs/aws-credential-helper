@@ -14,6 +14,7 @@ the code cannot show.
 | Install the program and connect your tools | [README](../README.md) |
 | Know what a command, a setting or a tool's helper does | [Features](features/README.md) |
 | Build the program, add a tool or make a release | [Development](development.md) |
+| Know the rules for the code | [Coding standards](standards.md) |
 | Know how the parts of the code fit together | [Architecture](architecture.md) |
 | Know why the program is built this way | [Decisions](decisions/README.md) |
 | Know what a word means here | [Glossary](glossary.md) |

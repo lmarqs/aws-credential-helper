@@ -18,6 +18,8 @@ mise run build    # writes to dist/
 
 Each branch has its own folder, as [the page about worktrees](../.worktrees/README.md) explains.
 
+A reviewer also checks the [coding standards](standards.md), which no tool can.
+
 ## Add a tool
 
 1. Write `internal/tools/<tool>`, with an answer and a link.
