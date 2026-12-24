@@ -57,6 +57,10 @@ _Avoid_: organization, namespace
 A file that belongs to a **Tool**, such as `~/.docker/config.json`, and that a **Link** is written in.
 _Avoid_: settings
 
+**User settings**:
+What a person already has in a **Tool's file**, whoever wrote it.
+_Avoid_: config, old lines
+
 **Link**:
 The lines in a **Tool's file** that make the **Tool** call the **Helper**. A **Tool** is _linked_ when it has all the
 lines that its **Entries** need.

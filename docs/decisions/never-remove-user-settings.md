@@ -2,10 +2,10 @@
 description: Records why link never removes or replaces what a person has in a file, and why there is no unlink.
 audience: Whoever wants to add an unlink, or make link replace an old line
 ---
-# `link` only adds
+# Never remove user settings
 
-`link` never removes or replaces a line, and there is no `unlink`. When a file has another value in the same place,
-`link` stops, names it and changes nothing in that file.
+The program never removes or replaces what a person has in a tool's file. `link` only adds, and there is no `unlink`.
+When a file has another value in the same place, `link` stops, names it and changes nothing in that file.
 
 ## What happened
 

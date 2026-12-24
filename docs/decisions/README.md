@@ -9,7 +9,7 @@ audience: Whoever looks for a decision or wants to change one
 | Decision | It answers |
 | --- | --- |
 | [Use the login that the shell has](use-the-login-that-the-shell-has.md) | Why does it never sign in, or run `aws-vault` or the AWS CLI? |
-| [`link` only adds](link-only-adds.md) | Why is there no `unlink`, and why does `link` stop instead of replacing a line? |
+| [Never remove user settings](never-remove-user-settings.md) | Why is there no `unlink`, and why does `link` stop instead of replacing a line? |
 | [One program with a name for each tool](one-program-with-a-name-for-each-tool.md) | Why not one command, or a program for each tool? Why is npm left out? |
 | [Name programs after the service and the tool](name-programs-after-the-service-and-the-tool.md) | Why `aws-credential-helper-ecr-docker`? |
 | [Keep the profiles in one settings file](keep-the-profiles-in-one-settings-file.md) | Why is there a `config.yaml`, and why is it YAML? |

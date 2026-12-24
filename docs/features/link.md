@@ -19,7 +19,7 @@ With `--dry-run`, it says what it would touch and changes nothing.
 
 ## What it does to your files
 
-- **It [only adds](../decisions/link-only-adds.md).** It never removes or replaces a line.
+- **It [only adds](../decisions/never-remove-user-settings.md).** It never removes or replaces a line.
 - **It makes a backup** beside each file before a change, with `.bak-` and the date in its name. Git's file has none,
   because Git itself makes that change.
 - **It follows symlinks**, so a file from a dotfiles repository stays a link to it.
