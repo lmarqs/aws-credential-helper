@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	built = folder
-	if output, err := exec.Command("../../scripts/build.sh", folder).CombinedOutput(); err != nil {
+	if output, err := exec.Command("../../.mise/tasks/build", folder).CombinedOutput(); err != nil {
 		fmt.Printf("%s%v\n", output, err)
 		os.Exit(1)
 	}

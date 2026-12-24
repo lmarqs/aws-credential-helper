@@ -17,8 +17,12 @@ import (
 	"github.com/lmarqs/aws-credential-helper/internal/tools/uv"
 )
 
+// version is set when a release is built.
+var version = "dev"
+
 const usage = `usage: aws-credential-helper link [tool...] [--dry-run]
        aws-credential-helper status [tool...]
+       aws-credential-helper version
 
 tools: docker, pnpm, uv, kubectl, git
        by default, those with a section in the settings, but link leaves kubectl out`
@@ -55,6 +59,9 @@ func runCommand(ctx context.Context, args []string) error {
 	switch command {
 	case "-h", "--help":
 		fmt.Println(usage)
+		return nil
+	case "version":
+		fmt.Println("aws-credential-helper", version)
 		return nil
 	case "link", "status":
 	default:

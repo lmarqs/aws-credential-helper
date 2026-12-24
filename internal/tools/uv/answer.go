@@ -37,11 +37,17 @@ func Answer(ctx context.Context, args []string, out io.Writer, registries []cred
 // OtherKeyring returns the keyring that this one hides, or no text when there is none.
 func OtherKeyring() string {
 	for _, folder := range filepath.SplitList(os.Getenv("PATH")) {
-		if found, err := exec.LookPath(filepath.Join(folder, "keyring")); err == nil && !isOurs(found) {
+		if found, err := exec.LookPath(filepath.Join(folder, "keyring")); err == nil && !isOurs(found) && !isShim(found) {
 			return found
 		}
 	}
 	return ""
+}
+
+// isShim says whether a program is a link to mise, which would start this one again.
+func isShim(path string) bool {
+	target, err := filepath.EvalSymlinks(path)
+	return err == nil && filepath.Base(target) == "mise"
 }
 
 // isOurs says whether a program is this one, under another name.

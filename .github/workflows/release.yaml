@@ -1,0 +1,54 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yaml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: go goreleaser
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Reads the commits, and makes the tag and the GitHub release when they need one.
+      - run: npx --yes semantic-release@26.0.3
+
+      # Also finds the tag when an earlier run made it and then failed.
+      - id: tag
+        run: |
+          git fetch --tags --force
+          echo "tag=$(git tag --points-at HEAD | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.tag.outputs.tag
+        run: goreleaser release --clean
+
+      # mise checks this proof of origin when it installs a release.
+      - if: steps.tag.outputs.tag
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/checksums.txt
