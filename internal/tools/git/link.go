@@ -13,7 +13,12 @@ import (
 	"github.com/lmarqs/aws-credential-helper/internal/files"
 )
 
-const helper = "aws-credential-helper-codecommit-git"
+const (
+	helper = "aws-credential-helper-codecommit-git"
+
+	// settingNotFound is also what "git config" returns when there is no file.
+	settingNotFound = 1
+)
 
 func IsLinked(registries []credential.Registry) (bool, error) {
 	for _, registry := range registries {
@@ -60,36 +65,44 @@ func link(registry credential.Registry, dryRun bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	existing, err := read("--get-regexp", "^"+regexp.QuoteMeta(key(registry))+`\.`)
-	if err != nil {
+	if err := conflict(registry, found); err != nil {
 		return "", err
-	}
-	if len(existing) > 0 && !found {
-		return "", fmt.Errorf("your Git settings already have credential settings for %s", registry.Host)
-	}
-	if path, err := usesPath(registry); err != nil {
-		return "", err
-	} else if path != "" {
-		return "", fmt.Errorf("your Git settings have useHttpPath = %s for %s, and it has to be true", path, registry.Host)
 	}
 	if dryRun {
 		return "dry run, nothing changed", nil
 	}
-	changes := [][]string{
+	return "use the helper", add(registry, found)
+}
+
+func conflict(registry credential.Registry, hasHelper bool) error {
+	existing, err := read("--get-regexp", "^"+regexp.QuoteMeta(key(registry))+`\.`)
+	if err != nil {
+		return err
+	}
+	if len(existing) > 0 && !hasHelper {
+		return fmt.Errorf("your Git settings already have credential settings for %s", registry.Host)
+	}
+	path, err := usesPath(registry)
+	if err != nil {
+		return err
+	}
+	if path != "" {
+		return fmt.Errorf("your Git settings have useHttpPath = %s for %s, and it has to be true", path, registry.Host)
+	}
+	return nil
+}
+
+func add(registry credential.Registry, hasHelper bool) error {
+	if !hasHelper {
 		// The empty value drops helpers set for every site, such as the Keychain, which would save an expiring password.
-		{"--add", key(registry) + ".helper", ""},
-		{"--add", key(registry) + ".helper", "!" + helper},
-		{"--add", key(registry) + ".UseHttpPath", "true"},
-	}
-	if found {
-		changes = changes[2:]
-	}
-	for _, args := range changes {
-		if _, err := config(args...); err != nil {
-			return "", err
+		for _, value := range []string{"", "!" + helper} {
+			if _, err := config("--add", key(registry)+".helper", value); err != nil {
+				return err
+			}
 		}
 	}
-	return "use the helper", nil
+	_, err := config("--add", key(registry)+".UseHttpPath", "true")
+	return err
 }
 
 func key(registry credential.Registry) string { return "credential.https://" + registry.Host }
@@ -118,8 +131,7 @@ func config(args ...string) ([]string, error) {
 	}
 	output, err := exec.Command(program, append([]string{"config", "--global"}, args...)...).Output()
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		// Git uses 1 for "not found", also when there is no file.
-		if exit.ExitCode() == 1 {
+		if exit.ExitCode() == settingNotFound {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("git config failed: %s", strings.TrimSpace(string(exit.Stderr)))

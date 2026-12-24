@@ -139,11 +139,12 @@ func TestEKS(t *testing.T) {
 		t.Error(u)
 	}
 	// Signs the link again, to know that it names this cluster.
+	const emptyBodyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	signed := q.Get("X-Amz-Signature")
 	q.Del("X-Amz-Signature")
 	stamp := q.Get("X-Amz-Date")
 	request := "GET\n/\n" + strings.ReplaceAll(q.Encode(), "+", "%20") + "\nhost:" + u.Host + "\nx-k8s-aws-id:example-dev\n\nhost;x-k8s-aws-id\n" +
-		"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" // The hash of an empty body.
+		emptyBodyHash
 	sum := sha256.Sum256([]byte(request))
 	key := []byte("AWS4secret")
 	for _, part := range []string{stamp[:8], "us-east-1", "sts", "aws4_request"} {

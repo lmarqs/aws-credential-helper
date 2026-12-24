@@ -30,25 +30,27 @@ tools: docker, pnpm, uv, kubectl, git
 type tool struct {
 	name       string
 	configured bool
+	// onlyByName keeps a tool out of a plain "link", because its login can often change a cluster.
+	onlyByName bool
 	isLinked   func() (bool, error)
 	link       func(dryRun bool) error
 }
 
 func tools(ctx context.Context, s settings.Settings) []tool {
 	return []tool{
-		{"docker", len(s.ECR) > 0,
+		{"docker", len(s.ECR) > 0, false,
 			func() (bool, error) { return docker.IsLinked(s.ECR) },
 			func(dryRun bool) error { return docker.Link(os.Stdout, s.ECR, dryRun) }},
-		{"pnpm", len(s.NPM) > 0,
+		{"pnpm", len(s.NPM) > 0, false,
 			func() (bool, error) { return pnpm.IsLinked(s.NPM) },
 			func(dryRun bool) error { return pnpm.Link(os.Stdout, s.NPM, dryRun) }},
-		{"uv", len(s.PyPI) > 0,
+		{"uv", len(s.PyPI) > 0, false,
 			func() (bool, error) { return uv.IsLinked(s.PyPI) },
 			func(dryRun bool) error { return uv.Link(os.Stdout, s.PyPI, dryRun) }},
-		{"kubectl", len(s.EKS) > 0,
+		{"kubectl", len(s.EKS) > 0, true,
 			func() (bool, error) { return kubectl.IsLinked(s.EKS) },
 			func(dryRun bool) error { return kubectl.Link(ctx, os.Stdout, s.EKS, aws.New(), dryRun) }},
-		{"git", len(s.CodeCommit) > 0,
+		{"git", len(s.CodeCommit) > 0, false,
 			func() (bool, error) { return git.IsLinked(s.CodeCommit) },
 			func(dryRun bool) error { return git.Link(os.Stdout, s.CodeCommit, dryRun) }},
 	}
@@ -105,6 +107,17 @@ func choose(all []tool, names []string) ([]tool, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(names) > 0 {
+		return chooseNamed(all, names, path)
+	}
+	chosen := slices.DeleteFunc(all, func(t tool) bool { return !t.configured })
+	if len(chosen) == 0 {
+		return nil, fmt.Errorf("nothing configured in %s", path)
+	}
+	return chosen, nil
+}
+
+func chooseNamed(all []tool, names []string, path string) ([]tool, error) {
 	var chosen []tool
 	for _, name := range names {
 		index := slices.IndexFunc(all, func(t tool) bool { return t.name == name })
@@ -115,17 +128,6 @@ func choose(all []tool, names []string) ([]tool, error) {
 			return nil, fmt.Errorf("nothing for %s in %s", name, path)
 		}
 		chosen = append(chosen, all[index])
-	}
-	if len(names) > 0 {
-		return chosen, nil
-	}
-	for _, t := range all {
-		if t.configured {
-			chosen = append(chosen, t)
-		}
-	}
-	if len(chosen) == 0 {
-		return nil, fmt.Errorf("nothing configured in %s", path)
 	}
 	return chosen, nil
 }
@@ -149,9 +151,8 @@ func status(chosen []tool) error {
 
 func link(chosen []tool, named, dryRun bool) error {
 	for _, t := range chosen {
-		// Its login can often change a cluster, so kubectl is linked only by name.
-		if t.name == "kubectl" && !named {
-			fmt.Println("kubectl: left out, to include it run: aws-credential-helper link kubectl")
+		if t.onlyByName && !named {
+			fmt.Printf("%[1]s: left out, to include it run: aws-credential-helper link %[1]s\n", t.name)
 			continue
 		}
 		if err := t.link(dryRun); err != nil {

@@ -93,43 +93,49 @@ func read(path string) (Settings, error) {
 }
 
 func (c content) settings() (Settings, error) {
-	var loaded Settings
-	var err error
-	if loaded.ECR, err = registries(c.ECR, credential.NewECR); err != nil {
+	ecr, ecrErr := registries(c.ECR, credential.NewECR)
+	codeCommit, codeCommitErr := registries(c.CodeCommit, credential.NewCodeCommit)
+	npm, pypi, packagesErr := c.packages()
+	eks, eksErr := c.clusters()
+	if err := errors.Join(ecrErr, codeCommitErr, packagesErr, eksErr,
+		oneProfile(ecr), oneProfile(codeCommit), oneProfile(npm), oneProfile(pypi)); err != nil {
 		return Settings{}, err
 	}
-	if loaded.CodeCommit, err = registries(c.CodeCommit, credential.NewCodeCommit); err != nil {
-		return Settings{}, err
-	}
+	return Settings{ECR: ecr, NPM: npm, PyPI: pypi, EKS: eks, CodeCommit: codeCommit}, nil
+}
+
+func (c content) packages() (npm, pypi []credential.Packages, err error) {
 	for _, entry := range c.CodeArtifact {
 		packages, err := credential.NewPackages(entry.Registry, entry.Scopes, entry.Profile)
 		if err != nil {
-			return Settings{}, err
+			return nil, nil, err
 		}
 		switch {
 		case strings.Contains(packages.URL, "/npm/"):
-			loaded.NPM = append(loaded.NPM, packages)
+			npm = append(npm, packages)
 		case strings.Contains(packages.URL, "/pypi/"):
-			loaded.PyPI = append(loaded.PyPI, packages)
+			pypi = append(pypi, packages)
 		default:
-			return Settings{}, fmt.Errorf("%s needs /npm/ or /pypi/", entry.Registry)
+			return nil, nil, fmt.Errorf("%s needs /npm/ or /pypi/", entry.Registry)
 		}
 	}
-	if err := errors.Join(oneProfile(loaded.ECR), oneProfile(loaded.CodeCommit), oneProfile(loaded.NPM), oneProfile(loaded.PyPI)); err != nil {
-		return Settings{}, err
-	}
+	return npm, pypi, nil
+}
+
+func (c content) clusters() ([]credential.Cluster, error) {
+	var clusters []credential.Cluster
 	seen := map[string]bool{}
 	for _, entry := range c.EKS {
 		if entry.Cluster == "" || entry.Region == "" {
-			return Settings{}, errors.New("each eks entry needs a cluster and a region")
+			return nil, errors.New("each eks entry needs a cluster and a region")
 		}
 		if seen[entry.Cluster] {
-			return Settings{}, fmt.Errorf("cluster %s is there twice, and its name has to be unique", entry.Cluster)
+			return nil, fmt.Errorf("cluster %s is there twice, and its name has to be unique", entry.Cluster)
 		}
 		seen[entry.Cluster] = true
-		loaded.EKS = append(loaded.EKS, credential.Cluster{Name: entry.Cluster, Region: entry.Region, Profile: entry.Profile})
+		clusters = append(clusters, credential.Cluster{Name: entry.Cluster, Region: entry.Region, Profile: entry.Profile})
 	}
-	return loaded, nil
+	return clusters, nil
 }
 
 // oneProfile checks that a host leads to one login, because a tool can ask with only the host.
