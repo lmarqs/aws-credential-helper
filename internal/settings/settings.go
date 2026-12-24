@@ -1,0 +1,139 @@
+// Package settings reads config.yaml.
+package settings
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/lmarqs/aws-credential-helper/internal/credential"
+)
+
+type Settings struct {
+	ECR        []credential.Registry
+	NPM, PyPI  []credential.Packages
+	EKS        []credential.Cluster
+	CodeCommit []credential.Registry
+}
+
+type registry struct {
+	Registry string
+	Profile  string
+}
+
+type content struct {
+	ECR          []registry
+	CodeArtifact []struct {
+		Registry string
+		Profile  string
+		Scopes   []string
+	}
+	EKS []struct {
+		Cluster string
+		Region  string
+		Profile string
+	}
+	CodeCommit []registry
+}
+
+func Path() (string, error) {
+	if chosen := os.Getenv("AWS_CREDENTIAL_HELPER_CONFIG"); chosen != "" {
+		return chosen, nil
+	}
+	folder := os.Getenv("XDG_CONFIG_HOME")
+	if folder == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		folder = filepath.Join(home, ".config")
+	}
+	return filepath.Join(folder, "aws-credential-helper", "config.yaml"), nil
+}
+
+func Load() (Settings, error) {
+	path, err := Path()
+	if err != nil {
+		return Settings{}, err
+	}
+	loaded, err := read(path)
+	if err != nil {
+		return Settings{}, fmt.Errorf("could not read %s: %w", path, err)
+	}
+	return loaded, nil
+}
+
+func read(path string) (Settings, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		// The path is already in the message of Load.
+		if pathError, ok := errors.AsType[*os.PathError](err); ok {
+			err = pathError.Err
+		}
+		return Settings{}, err
+	}
+	defer func() { _ = file.Close() }()
+
+	var found content
+	decoder := yaml.NewDecoder(file)
+	// A misspelled "profile" would otherwise use another login without a word.
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&found); err != nil && !errors.Is(err, io.EOF) {
+		return Settings{}, err
+	}
+	return found.settings()
+}
+
+func (c content) settings() (Settings, error) {
+	var loaded Settings
+	var err error
+	if loaded.ECR, err = registries(c.ECR, credential.NewECR); err != nil {
+		return Settings{}, err
+	}
+	if loaded.CodeCommit, err = registries(c.CodeCommit, credential.NewCodeCommit); err != nil {
+		return Settings{}, err
+	}
+	for _, entry := range c.CodeArtifact {
+		packages, err := credential.NewPackages(entry.Registry, entry.Scopes, entry.Profile)
+		if err != nil {
+			return Settings{}, err
+		}
+		switch {
+		case strings.Contains(packages.URL, "/npm/"):
+			loaded.NPM = append(loaded.NPM, packages)
+		case strings.Contains(packages.URL, "/pypi/"):
+			loaded.PyPI = append(loaded.PyPI, packages)
+		default:
+			return Settings{}, fmt.Errorf("%s needs /npm/ or /pypi/", entry.Registry)
+		}
+	}
+	seen := map[string]bool{}
+	for _, entry := range c.EKS {
+		if entry.Cluster == "" || entry.Region == "" {
+			return Settings{}, errors.New("each eks entry needs a cluster and a region")
+		}
+		if seen[entry.Cluster] {
+			return Settings{}, fmt.Errorf("cluster %s is there twice, and its name has to be unique", entry.Cluster)
+		}
+		seen[entry.Cluster] = true
+		loaded.EKS = append(loaded.EKS, credential.Cluster{Name: entry.Cluster, Region: entry.Region, Profile: entry.Profile})
+	}
+	return loaded, nil
+}
+
+func registries(entries []registry, build func(address, profile string) (credential.Registry, error)) ([]credential.Registry, error) {
+	var built []credential.Registry
+	for _, entry := range entries {
+		one, err := build(entry.Registry, entry.Profile)
+		if err != nil {
+			return nil, err
+		}
+		built = append(built, one)
+	}
+	return built, nil
+}
