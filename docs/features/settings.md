@@ -34,7 +34,7 @@ aws-vault exec my-profile -- docker pull 123456789012.dkr.ecr.us-east-1.amazonaw
 
 A `profile` is useful when entries need different logins, such as one that only downloads and one for a cluster.
 
-The program [never signs in](../adr/0001-use-the-login-that-the-shell-has.md):
+The program [never signs in](../decisions/use-the-login-that-the-shell-has.md):
 
 - It never asks for a code, so a profile with `mfa_serial` does not work.
 - Without a login, a tool can wait about five seconds before it fails, because the SDK also looks for the login of an

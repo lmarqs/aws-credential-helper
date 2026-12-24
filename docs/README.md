@@ -12,7 +12,7 @@ the code cannot show: what a person can expect, and why it is so.
 | [README](../README.md) | A person needs it to install, set up or build the program | Works when followed from top to bottom |
 | [Features](features/README.md) | It says what a command or a tool's helper does, refuses or needs | Lets a person predict the result without reading the code |
 | [Architecture](architecture.md) | It is about how the parts fit together | Names each part and its folder, and what it may depend on |
-| [Decisions](adr/README.md) | It says why the program is built this way, it is hard to undo, and there was a real alternative | Starts with what happened, and shows each alternative at its best |
+| [Decisions](decisions/README.md) | It says why the program is built this way, it is hard to undo, and there was a real alternative | Starts with what happened, and shows each alternative at its best |
 | [Glossary](glossary.md) | It is the meaning of a word that this project uses in its own way | Gives each concept one name |
 
 ## Where a fact goes
@@ -21,7 +21,7 @@ Ask which question the fact answers, not which subject it is about. The AWS logi
 
 - How to set a profile for the first time is in the [README](../README.md#set-it-up).
 - Which login wins when there are two is a [feature](features/settings.md#which-login-is-used).
-- Why the program never signs in is a [decision](adr/0001-use-the-login-that-the-shell-has.md).
+- Why the program never signs in is a [decision](decisions/use-the-login-that-the-shell-has.md).
 - Which folder holds the calls to AWS is in the [architecture](architecture.md#parts).
 - What "login" means is in the [glossary](glossary.md).
 

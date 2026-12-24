@@ -32,7 +32,7 @@ An arrow means "depends on".
 | `internal/settings` | Reads `config.yaml` and refuses mistakes |
 | `internal/files` | Changes a person's file in one step, with a backup |
 | `internal/fakeaws` | Stands in for AWS in the tests |
-| `packaging/bin` | The links that give the program its [other names](adr/0003-one-program-with-a-name-for-each-tool.md) |
+| `packaging/bin` | The links that give the program its [other names](decisions/one-program-with-a-name-for-each-tool.md) |
 
 `internal/credential` depends on no other part, and a tool depends on neither `internal/aws` nor another tool. So each
 tool can change alone, and the tests need no AWS account. `mise run lint` fails when an import breaks this rule.
@@ -64,8 +64,8 @@ The other tools follow the same steps, with these differences:
 ## Add a tool
 
 1. Write `internal/tools/<tool>`, with an answer and a link.
-2. Add its [name](adr/0003-one-program-with-a-name-for-each-tool.md) to `run` in `main.go`, and a link with that name to
-   `packaging/bin`.
+2. Add its [name](decisions/one-program-with-a-name-for-each-tool.md) to `run` in `main.go`, and a link with that name
+   to `packaging/bin`.
 3. Add it to `tools` and to the usage text in `command.go`.
 4. When it uses another AWS service, add an interface to `internal/credential`, its call to `internal/aws`, and a
    section to `internal/settings`.

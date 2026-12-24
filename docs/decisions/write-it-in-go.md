@@ -7,7 +7,7 @@ audience: Whoever wants to rewrite it, or add a large library
 The first version was in Bash, because it only had to run two commands for Docker. With five tools, its main script
 passed 300 lines and held the code of every tool, and people had to install the AWS CLI, `aws-vault`, `yq` and `jq`
 first. A small version in Python then showed, with Docker, that [the AWS SDK
-alone](0001-use-the-login-that-the-shell-has.md) was enough.
+alone](use-the-login-that-the-shell-has.md) was enough.
 
 Tools start the program again for each request, on computers that may have nothing else installed.
 

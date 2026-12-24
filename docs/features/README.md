@@ -14,5 +14,5 @@ audience: Whoever uses the program or changes what it does
 | [kubectl](kubectl.md) | EKS clusters |
 | [Git](git.md) | CodeCommit repositories |
 
-npm is not supported, because it [cannot call a helper](../adr/0003-one-program-with-a-name-for-each-tool.md). pip is
+npm is not supported, because it [cannot call a helper](../decisions/one-program-with-a-name-for-each-tool.md). pip is
 left out because uv is enough for Python.

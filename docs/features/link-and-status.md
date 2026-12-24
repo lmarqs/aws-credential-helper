@@ -12,7 +12,7 @@ five formats, so `link` writes those lines once on each computer. After that, th
 
 Without a name, it links every tool with a section in the [settings](settings.md), except [kubectl](kubectl.md).
 
-- **It [only adds](../adr/0002-link-only-adds.md).** When a file already has another value in the same place, it stops
+- **It [only adds](../decisions/link-only-adds.md).** When a file already has another value in the same place, it stops
   and names it.
 - **It stops at the first problem.** The tools before that one stay linked.
 - **It makes a backup** beside each file before a change, with `.bak-` and the date in its name. Git's file has none,
