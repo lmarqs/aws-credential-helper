@@ -43,3 +43,5 @@ jobs:
           tar xzf dist/*_linux_amd64.tar.gz -C installed
           installed/bin/aws-credential-helper version
           test "$(installed/bin/docker-credential-aws-credential-helper list)" = '{}'
+          test -s installed/LICENSE
+          grep -q '^github.com/aws/aws-sdk-go-v2: NOTICE' installed/third-party-licenses.txt
