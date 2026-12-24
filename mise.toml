@@ -24,7 +24,7 @@ run = ["go vet ./...", "golangci-lint run ./..."]
 run = "go mod tidy -diff"
 
 [tasks."lint:scripts"]
-run = "shellcheck .mise/tasks/build .worktrees/setup .worktrees/teardown"
+run = "shellcheck .mise/tasks/build .mise/tasks/licenses .worktrees/setup .worktrees/teardown"
 
 [tasks."lint:release"]
 run = "goreleaser check"

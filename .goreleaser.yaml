@@ -2,6 +2,10 @@ version: 2
 
 project_name: aws-credential-helper
 
+before:
+  hooks:
+    - .mise/tasks/licenses
+
 builds:
   - main: ./cmd/aws-credential-helper
     binary: bin/aws-credential-helper
@@ -15,6 +19,8 @@ archives:
   - formats: [tar.gz]
     files:
       - README.md
+      - LICENSE
+      - third-party-licenses.txt
       # Links that give the program the names each tool calls.
       - src: packaging/bin/*
         dst: bin

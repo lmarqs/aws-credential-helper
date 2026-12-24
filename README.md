@@ -79,3 +79,7 @@ npm itself cannot call a helper, so it is not supported.
 
 - [Development](docs/development.md): build it, test it or add a tool
 - [Documentation](docs/README.md): the architecture, the decisions and the glossary
+
+## License
+
+[Apache 2.0](LICENSE). Each release also holds the licenses of the libraries in it, in `third-party-licenses.txt`.

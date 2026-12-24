@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+#MISE description="Write the licenses of Go and of every library in the program to third-party-licenses.txt"
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+# Prints the name of each package in the program, its folder and the folder of its module.
+packages() {
+  for os in linux darwin; do
+    CGO_ENABLED=0 GOOS=$os go list -deps \
+      -f '{{with .Module}}{{if not .Main}}{{$.ImportPath}} {{$.Dir}} {{.Dir}}{{end}}{{end}}' ./cmd/aws-credential-helper || exit 1
+  done | sort -u
+}
+
+# Prints each license with the name of what it covers. A folder inside a module can have its own.
+licenses() {
+  echo "$(go env GOROOT)/LICENSE Go"
+  packages | while read -r name folder module; do
+    found=
+    while :; do
+      for file in "$folder"/LICEN[SC]E* "$folder"/NOTICE*; do
+        [ -f "$file" ] || continue
+        found=yes
+        echo "$file $name"
+      done
+      [ "$folder" != "$module" ] || break
+      folder="$(dirname "$folder")"
+      name="$(dirname "$name")"
+    done
+    [ -n "$found" ] || { echo "no license found for $name" >&2; exit 1; }
+  done | sort -u
+}
+
+list="$(licenses)"
+{
+  echo "aws-credential-helper contains the software below, under these licenses."
+  while read -r file name; do
+    printf '\n%s\n%s: %s\n%s\n\n' "$(printf '=%.0s' {1..80})" "$name" "$(basename "$file")" "$(printf '=%.0s' {1..80})"
+    cat "$file"
+  done <<<"$list"
+} >third-party-licenses.txt
