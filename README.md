@@ -38,18 +38,21 @@ Proof of concept, used so far only on macOS. It is one program with several name
        profile: my-profile
    ```
 
-3. Connect your tools:
+3. Sign in to AWS as you always do, for example:
+
+   ```bash
+   aws sso login --profile my-profile
+   ```
+
+4. Connect your tools, once on each computer:
 
    ```bash
    aws-credential-helper link
    ```
 
-   It leaves out [kubectl](docs/features/kubectl.md#set-it-up), which you connect by name after you sign in to AWS.
-
-4. Sign in to AWS as you always do, and use your tools:
+5. Use them:
 
    ```bash
-   aws sso login --profile my-profile
    docker pull 123456789012.dkr.ecr.us-east-1.amazonaws.com/example
    ```
 
@@ -70,7 +73,7 @@ Proof of concept, used so far only on macOS. It is one program with several name
 | [`docker`](docs/features/docker.md) | `ecr` | Covers Helm too |
 | [`pnpm`](docs/features/pnpm.md) | `codeartifact`, `/npm/` addresses | Needs pnpm 12, and supports one address |
 | [`uv`](docs/features/uv.md) | `codeartifact`, `/pypi/` addresses | The index URL in your project needs a user name: `https://aws@example-…` |
-| [`kubectl`](docs/features/kubectl.md) | `eks` | Linked only by name |
+| [`kubectl`](docs/features/kubectl.md) | `eks` | Adds one context per cluster, and never changes the current one |
 | [`git`](docs/features/git.md) | `codecommit` | GitHub and other sites are not affected |
 
 npm itself cannot call a helper, so it is not supported.
