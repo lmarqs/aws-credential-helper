@@ -9,11 +9,10 @@ Proof of concept, tested only on macOS. It is one program with several names, an
 
 ## Set it up
 
-1. Build it with Go 1.27, and put `dist/` in your `PATH`:
+1. Install it with [mise](https://mise.jdx.dev):
 
    ```bash
-   scripts/build.sh
-   export PATH="$PWD/dist:$PATH"
+   mise use -g github:lmarqs/aws-credential-helper
    ```
 
 2. Write `~/.config/aws-credential-helper/config.yaml` with the sections you need:
@@ -54,8 +53,9 @@ The login of the shell can come from `AWS_PROFILE`, the `AWS_*` variables or a c
 | --- | --- |
 | `link [tool...]` | Connects the tools to the helper |
 | `status [tool...]` | Says whether each tool is `linked` or `unlinked`. It only reads settings, so it does not prove access to AWS |
+| `version` | Prints the version |
 
-Without a tool, they cover every tool with a section in the settings. `link` leaves `kubectl` out until you name it,
+Without a tool, `link` and `status` cover every tool with a section in the settings. `link` leaves `kubectl` out until you name it,
 because its profiles can often change a cluster.
 
 `link` only adds. It never removes or replaces a setting: when a file already has another one for the same registry or
@@ -68,13 +68,15 @@ it, delete the lines by hand; the table below says where they are.
 | --- | --- | --- | --- |
 | `docker` | `ecr` | `credHelpers` in `~/.docker/config.json`; Helm reads it too | `DOCKER_CONFIG` |
 | `pnpm` | `codeartifact`, `/npm/` addresses | Default registry, or one per scope, and `tokenHelper` in pnpm's `auth.ini` | `PNPM_CONFIG_HOME`, `XDG_CONFIG_HOME` |
-| `uv` | `codeartifact`, `/pypi/` addresses | `keyring-provider` in `uv.toml`, and a `keyring` link beside `aws-credential-helper` | `XDG_CONFIG_HOME` |
+| `uv` | `codeartifact`, `/pypi/` addresses | `keyring-provider` in `uv.toml`, and `keyring` beside `aws-credential-helper` when it is not there | `XDG_CONFIG_HOME` |
 | `kubectl` | `eks` | One context per cluster, with its name, in `~/.kube/config` | `KUBECONFIG` |
 | `git` | `codecommit` | A helper for AWS CodeCommit in `~/.gitconfig` | `GIT_CONFIG_GLOBAL` |
 
 - pnpm must be version 12. It does not say which registry it needs, so only one `/npm/` address is supported. To change it,
   delete the old lines and run `link pnpm` again.
 - npm itself cannot call a helper, so it is not supported.
+- A release brings its own `keyring`. It answers for the addresses in the settings, and passes the rest to the `keyring`
+  that comes next in your `PATH`.
 - uv asks for a password only when the index URL has a user name: `https://aws@example-…/simple/`.
 
 The settings file can be moved with `AWS_CREDENTIAL_HELPER_CONFIG` (a file) or `XDG_CONFIG_HOME` (a folder). A program
@@ -82,8 +84,14 @@ opened outside the terminal may not have these variables, so prefer the defaults
 
 ## Development
 
+[mise](https://mise.jdx.dev) installs Go, the linters and [the-cook](https://github.com/lmarqs/the-cook):
+
 ```bash
-go vet ./...
-go test ./...
-golangci-lint run ./...
+mise install
+mise run lint
+mise run test
+mise run build    # writes to dist/
 ```
+
+Each branch has its own folder, as [.worktrees/README.md](.worktrees/README.md) explains. A merge to `main` makes a
+release when a commit since the last one is a `feat:`, a `fix:` or a breaking change.

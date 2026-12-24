@@ -9,8 +9,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"time"
 )
+
+var versionFolder = regexp.MustCompile(`^(.*/installs/[^/]+)/[^/]+/(.*)$`)
 
 // Folder returns the value of an environment variable, or a folder under home when it is not set.
 func Folder(variable string, underHome ...string) (string, error) {
@@ -42,6 +45,24 @@ func Program(name string) (string, error) {
 		return "", fmt.Errorf("%s is not in your PATH", name)
 	}
 	return path, nil
+}
+
+// Lasting returns a path to the same program that still works after an upgrade. mise keeps each version in its own folder,
+// such as installs/tool/1.2.3, and points installs/tool/latest at the newest.
+func Lasting(program string) string {
+	parts := versionFolder.FindStringSubmatch(program)
+	if parts == nil {
+		return program
+	}
+	latest := parts[1] + "/latest/" + parts[2]
+	wanted, err := filepath.EvalSymlinks(program)
+	if err != nil {
+		return program
+	}
+	if found, err := filepath.EvalSymlinks(latest); err != nil || found != wanted {
+		return program
+	}
+	return latest
 }
 
 // Update never prints the contents, which can hold credentials.

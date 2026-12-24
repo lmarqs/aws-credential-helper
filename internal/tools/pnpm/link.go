@@ -91,7 +91,7 @@ func settings(registries []credential.Packages) ([]setting, error) {
 	if len(wanted) == 0 {
 		wanted = []setting{{"registry", registry.URL}}
 	}
-	return append(wanted, setting{address(registry) + ":tokenHelper", program}), nil
+	return append(wanted, setting{address(registry) + ":tokenHelper", files.Lasting(program)}), nil
 }
 
 // address is how pnpm names a registry in its settings.

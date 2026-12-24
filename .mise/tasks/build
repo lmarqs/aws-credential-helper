@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Build the program into dist/ or the folder you name, with the names that each tool calls"
+set -euo pipefail
+folder="${1:-dist}"
+mkdir -p "$folder"
+folder="$(cd "$folder" && pwd)"
+cd "$(dirname "$0")/../.."
+go build -trimpath -o "$folder/aws-credential-helper" ./cmd/aws-credential-helper
+# "link uv" adds keyring here. A release already has it.
+for link in packaging/bin/*; do
+  name="$(basename "$link")"
+  [ "$name" = keyring ] || ln -sf aws-credential-helper "$folder/$name"
+done
