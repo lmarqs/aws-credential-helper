@@ -4,7 +4,7 @@ Gives Docker, Helm, pnpm, uv, kubectl and Git the temporary AWS passwords they n
 `docker login` or `aws codeartifact login`. Each tool calls a helper when it needs a password, and the helper gets one
 from AWS with the login that the shell already has. It never signs in for you.
 
-Proof of concept, tested only on macOS. It is one program with several names, and needs neither the AWS CLI nor
+Proof of concept, used so far only on macOS. It is one program with several names, and needs neither the AWS CLI nor
 `aws-vault`.
 
 ## Set it up
@@ -38,22 +38,30 @@ Proof of concept, tested only on macOS. It is one program with several names, an
        profile: my-profile
    ```
 
-3. Run `aws-credential-helper link`.
+3. Connect your tools:
 
-The login of the shell can come from `AWS_PROFILE`, the `AWS_*` variables or a command such as
-`aws-vault exec my-profile -- docker pull …`. [Settings](docs/features/settings.md) says which login is used, and what
-counts as a mistake in the file.
+   ```bash
+   aws-credential-helper link
+   ```
+
+   It leaves out [kubectl](docs/features/kubectl.md#set-it-up), which you connect by name after you sign in to AWS.
+
+4. Sign in to AWS as you always do, and use your tools:
+
+   ```bash
+   aws sso login --profile my-profile
+   docker pull 123456789012.dkr.ecr.us-east-1.amazonaws.com/example
+   ```
+
+[Settings](docs/features/settings.md) explains the file, and [Login](docs/features/login.md) the ways to sign in.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `link [tool...]` | Connects the tools to the helper. It only adds to their files, and accepts `--dry-run` |
-| `status [tool...]` | Says whether each tool is `linked` or `unlinked` |
+| [`link [tool...]`](docs/features/link.md) | Connects the tools to the helper. It only adds to their files |
+| [`status [tool...]`](docs/features/status.md) | Says whether each tool is `linked` or `unlinked` |
 | `version` | Prints the version |
-
-Without a tool, `link` and `status` cover every tool with a section in the settings, but `link` leaves `kubectl` out
-until you name it. [Their page](docs/features/link-and-status.md) says what they change and how to undo it.
 
 ## Tools
 
@@ -67,17 +75,7 @@ until you name it. [Their page](docs/features/link-and-status.md) says what they
 
 npm itself cannot call a helper, so it is not supported.
 
-## Development
+## Learn more
 
-[mise](https://mise.jdx.dev) installs Go, the linters and [the-cook](https://github.com/lmarqs/the-cook):
-
-```bash
-mise install
-mise run lint
-mise run test
-mise run build    # writes to dist/
-```
-
-[docs/](docs/README.md) holds the architecture, the decisions and the glossary. Each branch has its own folder, as
-[.worktrees/README.md](.worktrees/README.md) explains. A merge to `main` makes a release when a commit since the last
-one is a `feat:`, a `fix:` or a breaking change.
+- [Development](docs/development.md): build it, test it or add a tool
+- [Documentation](docs/README.md): the architecture, the decisions and the glossary

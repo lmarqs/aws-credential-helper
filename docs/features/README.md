@@ -1,18 +1,29 @@
 ---
-description: Lists what the program does, and which page describes each command and tool.
+description: Lists what the program does, and which page describes each command, setting and tool.
 audience: Whoever uses the program or changes what it does
 ---
 # Features
 
-| Page | What it describes |
+## Setting up
+
+| Page | It answers |
 | --- | --- |
-| [Settings](settings.md) | `config.yaml`: its place, its sections, the login each entry uses, and what counts as a mistake |
-| [`link` and `status`](link-and-status.md) | Connecting tools, what is never changed, and how to undo it |
+| [Settings](settings.md) | What goes in `config.yaml`, and where is it? |
+| [Login](login.md) | Which AWS login is used, and what happens without one? |
+| [`link`](link.md) | How do I connect a tool, and what changes in my files? |
+| [`status`](status.md) | Which tools are connected? |
+
+## Tools
+
+| Page | What it covers |
+| --- | --- |
 | [Docker and Helm](docker.md) | Images and charts in ECR |
-| [pnpm](pnpm.md) | npm packages in CodeArtifact, all of them or only some scopes |
-| [uv](uv.md) | Python packages in CodeArtifact, and the `keyring` program |
+| [pnpm](pnpm.md) | npm packages in CodeArtifact |
+| [uv](uv.md) | Python packages in CodeArtifact |
 | [kubectl](kubectl.md) | EKS clusters |
 | [Git](git.md) | CodeCommit repositories |
 
-npm is not supported, because it [cannot call a helper](../decisions/one-program-with-a-name-for-each-tool.md). pip is
-left out because uv is enough for Python.
+## Not supported
+
+- **npm**, because it [cannot call a helper](../decisions/one-program-with-a-name-for-each-tool.md).
+- **pip**, because uv is enough for Python.

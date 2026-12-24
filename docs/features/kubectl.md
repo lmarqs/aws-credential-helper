@@ -5,29 +5,43 @@ keywords: [kubeconfig, update-kubeconfig, Unauthorized]
 ---
 # kubectl
 
-kubectl asks the helper for a token for the cluster it is about to use. Each entry has its own region and profile, so a
-person can use clusters in several accounts without changing the login.
+kubectl asks the helper for a token for the cluster it is about to use. Each cluster has its own region and profile, so
+you can use clusters in several accounts without changing the login.
 
-```bash
-aws-credential-helper link kubectl
-kubectl --context example-dev get pods
-```
+## Set it up
 
-## It is linked only by name
+1. Add each cluster to `eks` in the [settings](settings.md).
+2. Run `aws-credential-helper link kubectl`. It asks AWS for the address of each new cluster, so sign in first, also for
+   `--dry-run`.
+3. Choose the cluster by its name:
 
-A plain `link` leaves kubectl out. An early version linked it with the rest, and on a computer with no current
-cluster, it also made the last cluster in the list the current one, even one that the person could change. Now you ask
-for kubectl by name, and `link` never changes the current context.
+   ```bash
+   kubectl --context example-dev get pods
+   ```
 
-## What `link kubectl` adds
+## What `link` adds
 
-For each cluster, it adds a context and a user with the cluster's name, and the cluster with its ARN as its name. They
-go to `~/.kube/config`, or to the first file in `KUBECONFIG`.
+For each cluster:
 
-- It asks AWS for the address of a new cluster, so it needs a login that can describe it, also with `--dry-run`.
-- It keeps the comments and the order of the file, but can change its indentation.
-- It stops when another context or user has that name.
-- After you change a cluster's region in the settings, `status` says `unlinked`, because the lines still lead to the old
-  cluster.
+- A context and a user, with the cluster's name
+- The cluster, with its ARN as its name
 
-What you can do in a cluster depends on the profile and on the cluster, not on this program.
+The file is `~/.kube/config`, or the first one in `KUBECONFIG`. Its comments and order stay, but its indentation can
+change.
+
+## Why a plain `link` leaves it out
+
+An early version linked kubectl with the rest. On a computer with no current cluster, it also made the last one in the
+list the current one, even one that the person could change. Now you ask for kubectl by name, and `link` never changes
+the current context.
+
+## Change the region of a cluster
+
+1. Change it in the settings. `status` now says `unlinked`, because the lines still lead to the old cluster.
+2. Delete the context and the user with that name from the file.
+3. Run `aws-credential-helper link kubectl`.
+
+## Limits
+
+- **`link` stops** when another context or user has the cluster's name.
+- **What you can do in a cluster** depends on the profile and on the cluster, not on this program.
