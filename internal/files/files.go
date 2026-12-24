@@ -69,13 +69,19 @@ func Update(out io.Writer, tool, path, before, after string, dryRun bool) error 
 
 // replace swaps the file in one step and returns its backup. It follows a symlink, so a dotfiles repository stays linked.
 func replace(path, before, after string) (string, error) {
-	target, mode, backup := path, fs.FileMode(0o600), ""
-	switch info, err := os.Stat(path); {
+	target, err := resolve(path)
+	if err != nil {
+		return "", err
+	}
+	if current, err := Read(target); err != nil {
+		return "", err
+	} else if current != before {
+		return "", errors.New("another program changed it meanwhile, run the command again")
+	}
+	mode, backup := fs.FileMode(0o600), ""
+	switch info, err := os.Stat(target); {
 	case err == nil:
 		mode = info.Mode().Perm()
-		if target, err = filepath.EvalSymlinks(path); err != nil {
-			return "", err
-		}
 		pattern := fmt.Sprintf("%s.bak-%s-*", filepath.Base(path), time.Now().Format("20060102150405"))
 		if backup, err = write(filepath.Dir(path), pattern, before, mode); err != nil {
 			return "", err
@@ -83,12 +89,6 @@ func replace(path, before, after string) (string, error) {
 	case !errors.Is(err, fs.ErrNotExist):
 		return "", err
 	default:
-		if link, err := os.Readlink(path); err == nil {
-			target = link
-			if !filepath.IsAbs(link) {
-				target = filepath.Join(filepath.Dir(path), link)
-			}
-		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			return "", err
 		}
@@ -101,6 +101,24 @@ func replace(path, before, after string) (string, error) {
 		return "", errors.Join(err, os.Remove(written))
 	}
 	return backup, nil
+}
+
+// resolve follows symlinks, also when the last one points to a file that does not exist yet.
+func resolve(path string) (string, error) {
+	for range 40 {
+		if folder, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
+			path = filepath.Join(folder, filepath.Base(path))
+		}
+		link, err := os.Readlink(path)
+		if err != nil {
+			return path, nil // Not a symlink.
+		}
+		if !filepath.IsAbs(link) {
+			link = filepath.Join(filepath.Dir(path), link)
+		}
+		path = link
+	}
+	return "", errors.New("it has too many symlinks")
 }
 
 func write(folder, pattern, text string, mode fs.FileMode) (string, error) {

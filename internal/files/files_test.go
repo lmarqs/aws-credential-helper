@@ -72,6 +72,28 @@ func TestUpdateKeepsSymlinkToMissingFile(t *testing.T) {
 	}
 }
 
+func TestUpdateFollowsAChainOfSymlinks(t *testing.T) {
+	folder := t.TempDir()
+	check(t, os.MkdirAll(filepath.Join(folder, "dotfiles", "docker"), 0o755))
+	check(t, os.Symlink("dotfiles/docker", filepath.Join(folder, "docker")))
+	check(t, os.Symlink("../middle", filepath.Join(folder, "dotfiles", "docker", "config")))
+	check(t, os.Symlink("last", filepath.Join(folder, "dotfiles", "middle")))
+	check(t, Update(&bytes.Buffer{}, "docker", filepath.Join(folder, "docker", "config"), "", "new", false))
+	if text(t, filepath.Join(folder, "dotfiles", "last")) != "new" {
+		t.Error("wrote to the wrong file")
+	}
+}
+
+func TestUpdateStopsWhenTheFileChangedMeanwhile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config")
+	check(t, os.WriteFile(path, []byte("changed"), 0o600))
+	err := Update(&bytes.Buffer{}, "docker", path, "old", "new", false)
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	if err == nil || !strings.Contains(err.Error(), "changed it meanwhile") || text(t, path) != "changed" || len(entries) != 1 {
+		t.Error(err, text(t, path), entries)
+	}
+}
+
 func TestUpdateThatWritesNothing(t *testing.T) {
 	for name, test := range map[string]struct {
 		after, message string

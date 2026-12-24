@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/lmarqs/aws-credential-helper/internal/credential"
 )
@@ -17,7 +18,8 @@ func IsRequest(args []string) bool { return len(args) == 3 && args[0] == "get" }
 
 // Answer returns credential.ErrNotConfigured for a request that belongs to another keyring.
 func Answer(ctx context.Context, args []string, out io.Writer, registries []credential.Packages, source credential.CodeArtifact) error {
-	if !IsRequest(args) {
+	// A token is never sent without encryption.
+	if !IsRequest(args) || strings.HasPrefix(args[1], "http://") {
 		return fmt.Errorf("this password is %w", credential.ErrNotConfigured)
 	}
 	registry, err := credential.Find(registries, args[1])

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/lmarqs/aws-credential-helper/internal/credential"
 	"github.com/lmarqs/aws-credential-helper/internal/files"
@@ -15,11 +16,13 @@ import (
 const (
 	helper  = "aws-credential-helper-codeartifact-uv"
 	setting = `keyring-provider = "subprocess"`
+	// Some Windows editors put this at the start of a file, and it is valid only there.
+	byteOrderMark = "\ufeff"
 )
 
 var (
-	ourSetting = regexp.MustCompile(`(?m)^\s*keyring-provider\s*=\s*["']subprocess["']`)
-	anySetting = regexp.MustCompile(`(?m)^\s*keyring-provider\s*=`)
+	ourSetting = regexp.MustCompile(`(?m)^\s*["']?keyring-provider["']?\s*=\s*["']subprocess["']`)
+	anySetting = regexp.MustCompile(`(?m)^\s*["']?keyring-provider["']?\s*=`)
 	table      = regexp.MustCompile(`(?m)^\s*\[+[\w."' -]+\]+\s*(#.*)?$`)
 )
 
@@ -47,7 +50,11 @@ func Link(out io.Writer, _ []credential.Packages, dryRun bool) error {
 			return fmt.Errorf("%s already sets another keyring-provider", path)
 		}
 		// The setting has to come before the first table of the file.
-		after = setting + "\n" + before
+		rest, marked := strings.CutPrefix(before, byteOrderMark)
+		after = setting + "\n" + rest
+		if marked {
+			after = byteOrderMark + after
+		}
 	}
 	if err := linkKeyring(out, program, dryRun); err != nil {
 		return err
@@ -57,6 +64,7 @@ func Link(out io.Writer, _ []credential.Packages, dryRun bool) error {
 
 // top returns the part before the first table. The same key in a table, such as [pip], covers only some commands.
 func top(text string) string {
+	text = strings.TrimPrefix(text, byteOrderMark)
 	if first := table.FindStringIndex(text); first != nil {
 		return text[:first[0]]
 	}
@@ -70,6 +78,14 @@ func linkKeyring(out io.Writer, program string, dryRun bool) error {
 	}
 	if _, err := os.Lstat(keyring); err == nil {
 		return fmt.Errorf("%s already exists and is another program", keyring)
+	}
+	for _, folder := range filepath.SplitList(os.Getenv("PATH")) {
+		if folder == filepath.Dir(program) {
+			break
+		}
+		if first, err := exec.LookPath(filepath.Join(folder, "keyring")); err == nil {
+			return fmt.Errorf("%s comes first in your PATH, so uv would not find %s", first, keyring)
+		}
 	}
 	if _, err := fmt.Fprintf(out, "uv: link %s\n", keyring); err != nil || dryRun {
 		return err

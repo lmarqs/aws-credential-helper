@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/lmarqs/aws-credential-helper/internal/credential"
 	"github.com/lmarqs/aws-credential-helper/internal/files"
@@ -13,72 +14,93 @@ import (
 
 const helper = "aws-credential-helper-eks-kubectl"
 
+// file is one of the files that KUBECONFIG lists.
+type file struct {
+	path, text string
+	config     *kubeconfig
+}
+
 func IsLinked(clusters []credential.Cluster) (bool, error) {
-	_, _, config, err := read()
+	listed, err := read()
 	if err != nil {
 		return false, err
 	}
-	for _, cluster := range clusters {
-		if !config.isLinked(cluster.Name) {
-			return false, nil
-		}
-	}
-	return true, nil
+	return len(unlinked(listed, clusters)) == 0, nil
 }
 
 func Link(ctx context.Context, out io.Writer, clusters []credential.Cluster, source credential.Clusters, dryRun bool) error {
 	if _, err := files.Program(helper); err != nil {
 		return err
 	}
-	path, before, config, err := read()
+	listed, err := read()
 	if err != nil {
 		return err
 	}
-	after := before
-	for _, cluster := range clusters {
-		if config.isLinked(cluster.Name) {
-			continue
+	missing := unlinked(listed, clusters)
+	for _, cluster := range missing {
+		if err := conflict(listed, cluster); err != nil {
+			return err
 		}
-		if config.has("contexts", cluster.Name) || config.has("users", cluster.Name) {
-			return fmt.Errorf("%s already has another context or user named %s", path, cluster.Name)
-		}
+	}
+	first := listed[0] // Where kubectl writes too.
+	after := first.text
+	for _, cluster := range missing {
 		address, err := source.DescribeCluster(ctx, cluster)
 		if err != nil {
 			return err
 		}
-		if err := config.add(cluster.Name, address); err != nil {
+		if err := first.config.add(cluster.Name, address); err != nil {
 			return err
 		}
-		if after, err = config.text(); err != nil {
+		if after, err = first.config.text(); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintf(out, "kubectl: context %s\n", cluster.Name); err != nil {
 			return err
 		}
 	}
-	return files.Update(out, "kubectl", path, before, after, dryRun)
+	return files.Update(out, "kubectl", first.path, first.text, after, dryRun)
 }
 
-func read() (path, text string, config *kubeconfig, err error) {
-	// KUBECONFIG can list several files, and kubectl writes to the first.
-	for _, listed := range filepath.SplitList(os.Getenv("KUBECONFIG")) {
-		if listed != "" {
-			path = listed
-			break
+func unlinked(listed []file, clusters []credential.Cluster) []credential.Cluster {
+	var missing []credential.Cluster
+	for _, cluster := range clusters {
+		if !slices.ContainsFunc(listed, func(f file) bool { return f.config.isLinked(cluster) }) {
+			missing = append(missing, cluster)
 		}
 	}
-	if path == "" {
-		folder, err := os.UserHomeDir()
+	return missing
+}
+
+func conflict(listed []file, cluster credential.Cluster) error {
+	for _, f := range listed {
+		if f.config.has("contexts", cluster.Name) || f.config.has("users", cluster.Name) {
+			return fmt.Errorf("%s already has another context or user named %s", f.path, cluster.Name)
+		}
+	}
+	return nil
+}
+
+func read() ([]file, error) {
+	paths := slices.DeleteFunc(filepath.SplitList(os.Getenv("KUBECONFIG")), func(path string) bool { return path == "" })
+	if len(paths) == 0 {
+		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", "", nil, err
+			return nil, err
 		}
-		path = filepath.Join(folder, ".kube", "config")
+		paths = []string{filepath.Join(home, ".kube", "config")}
 	}
-	if text, err = files.Read(path); err != nil {
-		return "", "", nil, err
+	var listed []file
+	for _, path := range paths {
+		text, err := files.Read(path)
+		if err != nil {
+			return nil, err
+		}
+		config, err := parse(text)
+		if err != nil {
+			return nil, fmt.Errorf("could not read %s: %w", path, err)
+		}
+		listed = append(listed, file{path, text, config})
 	}
-	if config, err = parse(text); err != nil {
-		return "", "", nil, fmt.Errorf("could not read %s: %w", path, err)
-	}
-	return path, text, config, nil
+	return listed, nil
 }

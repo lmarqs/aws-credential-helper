@@ -124,10 +124,12 @@ func choose(all []tool, names []string) ([]tool, error) {
 }
 
 func status(chosen []tool) error {
+	var mistakes error
 	for _, t := range chosen {
 		linked, err := t.isLinked()
 		if err != nil {
-			return err
+			mistakes = errors.Join(mistakes, fmt.Errorf("%s: %w", t.name, err))
+			continue
 		}
 		state := "unlinked"
 		if linked {
@@ -135,7 +137,7 @@ func status(chosen []tool) error {
 		}
 		fmt.Printf("%-9s %s\n", t.name, state)
 	}
-	return nil
+	return mistakes
 }
 
 func link(chosen []tool, named, dryRun bool) error {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -78,19 +79,29 @@ func answerPnpm(ctx context.Context) error {
 
 func answerUv(ctx context.Context, args []string) error {
 	var loaded settings.Settings
+	var err error
 	if uv.IsRequest(args) {
-		var err error
-		if loaded, err = settings.Load(); err != nil {
-			return err
-		}
+		loaded, err = settings.Load()
 	}
-	err := uv.Answer(ctx, args, os.Stdout, loaded.PyPI, aws.New())
-	if errors.Is(err, credential.ErrNotConfigured) {
-		if other := uv.OtherKeyring(); other != "" {
-			return syscall.Exec(other, append([]string{other}, args...), os.Environ())
-		}
+	if err == nil {
+		err = uv.Answer(ctx, args, os.Stdout, loaded.PyPI, aws.New())
+	}
+	// Without settings, no request is ours.
+	if errors.Is(err, credential.ErrNotConfigured) || errors.Is(err, fs.ErrNotExist) {
+		return otherKeyring(args, err)
 	}
 	return err
+}
+
+// otherKeyring hands the request over, or returns the reason for it when there is no other keyring.
+func otherKeyring(args []string, reason error) error {
+	// Two copies of this program would otherwise call each other forever.
+	const called = "AWS_CREDENTIAL_HELPER_KEYRING"
+	other := uv.OtherKeyring()
+	if other == "" || os.Getenv(called) != "" {
+		return reason
+	}
+	return syscall.Exec(other, append([]string{other}, args...), append(os.Environ(), called+"=1"))
 }
 
 func answerKubectl(ctx context.Context, args []string) error {

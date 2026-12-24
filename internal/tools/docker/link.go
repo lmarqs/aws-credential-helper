@@ -40,9 +40,9 @@ func Link(out io.Writer, registries []credential.Registry, dryRun bool) error {
 	}
 	after := before
 	for _, registry := range registries {
-		switch helpers[registry.Host] {
-		case helper:
-		case "":
+		switch current, found := helpers[registry.Host]; {
+		case current == helper:
+		case !found:
 			key := "credHelpers." + strings.ReplaceAll(registry.Host, ".", `\.`)
 			if after, err = sjson.Set(after, key, helper); err != nil {
 				return fmt.Errorf("could not change %s: %w", path, err)

@@ -1,7 +1,9 @@
 package aws
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -136,6 +138,21 @@ func TestEKS(t *testing.T) {
 		q.Get("X-Amz-Expires") != "60" || q.Get("X-Amz-SignedHeaders") != "host;x-k8s-aws-id" {
 		t.Error(u)
 	}
+	// Signs the link again, to know that it names this cluster.
+	signed := q.Get("X-Amz-Signature")
+	q.Del("X-Amz-Signature")
+	stamp := q.Get("X-Amz-Date")
+	request := "GET\n/\n" + strings.ReplaceAll(q.Encode(), "+", "%20") + "\nhost:" + u.Host + "\nx-k8s-aws-id:example-dev\n\nhost;x-k8s-aws-id\n" +
+		"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" // The hash of an empty body.
+	sum := sha256.Sum256([]byte(request))
+	key := []byte("AWS4secret")
+	for _, part := range []string{stamp[:8], "us-east-1", "sts", "aws4_request"} {
+		key = mac(key, part)
+	}
+	text := "AWS4-HMAC-SHA256\n" + stamp + "\n" + stamp[:8] + "/us-east-1/sts/aws4_request\n" + hex.EncodeToString(sum[:])
+	if want := hex.EncodeToString(mac(key, text)); signed != want {
+		t.Errorf("got signature %s, want %s", signed, want)
+	}
 	if !got.Expires.Equal(now.Add(14 * time.Minute)) {
 		t.Error(got.Expires)
 	}
@@ -152,5 +169,29 @@ func TestCodeCommit(t *testing.T) {
 	const secret = "20260102T030405Z2856da9f86240e4867fdc71278d84b2803f8f9d23aad15132f71086dba83b6bb"
 	if err != nil || got.Username != "AK%TOKEN" || string(got.Secret) != secret {
 		t.Error(got.Username, string(got.Secret), err)
+	}
+}
+
+func TestEveryPasswordUsesTheProfile(t *testing.T) {
+	useFakeAWS(t)
+	useKeys(t, "SHELLKEYS")
+	source, ctx, profile := New(), t.Context(), "from-settings"
+	packages, err := source.CodeArtifact(ctx, credential.Packages{Host: "h", Domain: "d", Account: "1", Region: "us-east-1", Profile: profile})
+	if err != nil || !strings.HasPrefix(string(packages.Secret), "SETTINGS:") {
+		t.Error("CodeArtifact", err)
+	}
+	git, err := source.CodeCommit(ctx, credential.Registry{Host: "h", Region: "us-east-1", Profile: profile}, "p")
+	if err != nil || git.Username != "SETTINGS" {
+		t.Error("CodeCommit", err)
+	}
+	cluster := credential.Cluster{Name: "c", Region: "us-east-1", Profile: profile}
+	token, err := source.EKS(ctx, cluster)
+	link, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(string(token.Secret), "k8s-aws-v1."))
+	if err != nil || !strings.Contains(string(link), "X-Amz-Credential=SETTINGS%2F") {
+		t.Error("EKS", err)
+	}
+	cluster.Profile = "nope"
+	if _, err := source.DescribeCluster(ctx, cluster); err == nil {
+		t.Error("DescribeCluster ignored the profile")
 	}
 }

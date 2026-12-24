@@ -20,9 +20,12 @@ var linkedLine = regexp.MustCompile(`(?m)^\s*(//.*):tokenHelper\s*=.*/` + helper
 type setting struct{ key, value string }
 
 func IsLinked(registries []credential.Packages) (bool, error) {
+	if _, err := only(registries); err != nil {
+		return false, err
+	}
 	wanted, err := settings(registries)
 	if err != nil {
-		return false, err
+		return false, nil // The helper is not in the PATH.
 	}
 	_, text, err := read()
 	if err != nil {

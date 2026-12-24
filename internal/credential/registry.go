@@ -50,6 +50,14 @@ func NewPackages(url string, scopes []string, profile string) (Packages, error) 
 	if err != nil {
 		return Packages{}, err
 	}
+	if !strings.HasPrefix(url, "https://") {
+		return Packages{}, fmt.Errorf("%s has to start with https://", url)
+	}
+	for _, scope := range scopes {
+		if !strings.HasPrefix(scope, "@") {
+			return Packages{}, fmt.Errorf("scope %s has to start with @", scope)
+		}
+	}
 	return Packages{
 		URL: strings.TrimRight(url, "/") + "/", Host: parts[0], Domain: parts[1], Account: parts[2], Region: parts[3],
 		Profile: profile, Scopes: scopes,
@@ -76,6 +84,9 @@ func HostOf(url string) string {
 
 func (r Registry) HostName() string { return r.Host }
 func (p Packages) HostName() string { return p.Host }
+
+func (r Registry) ProfileName() string { return r.Profile }
+func (p Packages) ProfileName() string { return p.Profile }
 
 // Find returns the entry with the host of a URL.
 func Find[E interface{ HostName() string }](entries []E, url string) (E, error) {

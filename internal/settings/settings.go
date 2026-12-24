@@ -86,6 +86,9 @@ func read(path string) (Settings, error) {
 	if err := decoder.Decode(&found); err != nil && !errors.Is(err, io.EOF) {
 		return Settings{}, err
 	}
+	if err := decoder.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
+		return Settings{}, errors.New("it has more than one document")
+	}
 	return found.settings()
 }
 
@@ -112,6 +115,9 @@ func (c content) settings() (Settings, error) {
 			return Settings{}, fmt.Errorf("%s needs /npm/ or /pypi/", entry.Registry)
 		}
 	}
+	if err := errors.Join(oneProfile(loaded.ECR), oneProfile(loaded.CodeCommit), oneProfile(loaded.NPM), oneProfile(loaded.PyPI)); err != nil {
+		return Settings{}, err
+	}
 	seen := map[string]bool{}
 	for _, entry := range c.EKS {
 		if entry.Cluster == "" || entry.Region == "" {
@@ -124,6 +130,22 @@ func (c content) settings() (Settings, error) {
 		loaded.EKS = append(loaded.EKS, credential.Cluster{Name: entry.Cluster, Region: entry.Region, Profile: entry.Profile})
 	}
 	return loaded, nil
+}
+
+// oneProfile checks that a host leads to one login, because a tool can ask with only the host.
+func oneProfile[E interface {
+	HostName() string
+	ProfileName() string
+}](entries []E) error {
+	profiles := map[string]string{}
+	for _, entry := range entries {
+		host, profile := entry.HostName(), entry.ProfileName()
+		if other, found := profiles[host]; found && other != profile {
+			return fmt.Errorf("%s has two profiles, and can have only one", host)
+		}
+		profiles[host] = profile
+	}
+	return nil
 }
 
 func registries(entries []registry, build func(address, profile string) (credential.Registry, error)) ([]credential.Registry, error) {

@@ -73,11 +73,16 @@ func TestProfileAndSectionsAreOptional(t *testing.T) {
 
 func TestMistakes(t *testing.T) {
 	for name, test := range map[string]struct{ text, message string }{
-		"misspelled key":          {"ecr:\n  - registry: 123456789012.dkr.ecr.us-east-1.amazonaws.com\n    profil: x\n", "profil"},
-		"same cluster name twice": {"eks:\n  - {cluster: example-dev, region: us-east-1}\n  - {cluster: example-dev, region: us-east-2}\n", "example-dev"},
-		"incomplete cluster":      {"eks:\n  - cluster: example-dev\n", "region"},
-		"CodeArtifact format":     {"codeartifact:\n  - registry: https://example-123456789012.d.codeartifact.us-east-1.amazonaws.com/maven/private/\n", "/npm/ or /pypi/"},
-		"not ECR":                 {"ecr:\n  - registry: ghcr.io\n", "ghcr.io is not an ECR registry"},
+		"misspelled key":                          {"ecr:\n  - registry: 123456789012.dkr.ecr.us-east-1.amazonaws.com\n    profil: x\n", "profil"},
+		"same cluster name twice":                 {"eks:\n  - {cluster: example-dev, region: us-east-1}\n  - {cluster: example-dev, region: us-east-2}\n", "example-dev"},
+		"incomplete cluster":                      {"eks:\n  - cluster: example-dev\n", "region"},
+		"CodeArtifact format":                     {"codeartifact:\n  - registry: https://example-123456789012.d.codeartifact.us-east-1.amazonaws.com/maven/private/\n", "/npm/ or /pypi/"},
+		"one host with two profiles":              {"ecr:\n  - registry: 123456789012.dkr.ecr.us-east-1.amazonaws.com\n    profile: a\n  - registry: 123456789012.dkr.ecr.us-east-1.amazonaws.com\n", "two profiles"},
+		"one CodeArtifact host with two profiles": {"codeartifact:\n  - {profile: a, registry: https://example-123456789012.d.codeartifact.us-east-1.amazonaws.com/pypi/a/}\n  - {profile: b, registry: https://example-123456789012.d.codeartifact.us-east-1.amazonaws.com/pypi/b/}\n", "two profiles"},
+		"no https":                                {"codeartifact:\n  - registry: http://example-123456789012.d.codeartifact.us-east-1.amazonaws.com/npm/private/\n", "https://"},
+		"scope":                                   {"codeartifact:\n  - registry: https://example-123456789012.d.codeartifact.us-east-1.amazonaws.com/npm/private/\n    scopes: [example]\n", "@"},
+		"second document":                         {"ecr:\n---\necr:\n", "more than one document"},
+		"not ECR":                                 {"ecr:\n  - registry: ghcr.io\n", "ghcr.io is not an ECR registry"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, path, err := load(t, test.text)

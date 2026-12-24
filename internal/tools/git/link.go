@@ -17,11 +17,15 @@ const helper = "aws-credential-helper-codecommit-git"
 
 func IsLinked(registries []credential.Registry) (bool, error) {
 	for _, registry := range registries {
-		helpers, err := config("--get-all", key(registry)+".helper")
+		found, err := hasHelper(registry)
 		if err != nil {
 			return false, err
 		}
-		if !slices.Contains(helpers, "!"+helper) {
+		path, err := usesPath(registry)
+		if err != nil {
+			return false, err
+		}
+		if !found || path != "true" {
 			return false, nil
 		}
 	}
@@ -52,22 +56,35 @@ func link(registry credential.Registry, dryRun bool) (string, error) {
 	if linked {
 		return "nothing to change", nil
 	}
-	existing, err := config("--get-regexp", "^"+regexp.QuoteMeta(key(registry))+`\.`)
+	found, err := hasHelper(registry)
 	if err != nil {
 		return "", err
 	}
-	if len(existing) > 0 {
+	existing, err := read("--get-regexp", "^"+regexp.QuoteMeta(key(registry))+`\.`)
+	if err != nil {
+		return "", err
+	}
+	if len(existing) > 0 && !found {
 		return "", fmt.Errorf("your Git settings already have credential settings for %s", registry.Host)
+	}
+	if path, err := usesPath(registry); err != nil {
+		return "", err
+	} else if path != "" {
+		return "", fmt.Errorf("your Git settings have useHttpPath = %s for %s, and it has to be true", path, registry.Host)
 	}
 	if dryRun {
 		return "dry run, nothing changed", nil
 	}
-	for _, args := range [][]string{
+	changes := [][]string{
 		// The empty value drops helpers set for every site, such as the Keychain, which would save an expiring password.
 		{"--add", key(registry) + ".helper", ""},
 		{"--add", key(registry) + ".helper", "!" + helper},
-		{key(registry) + ".UseHttpPath", "true"},
-	} {
+		{"--add", key(registry) + ".UseHttpPath", "true"},
+	}
+	if found {
+		changes = changes[2:]
+	}
+	for _, args := range changes {
 		if _, err := config(args...); err != nil {
 			return "", err
 		}
@@ -76,6 +93,22 @@ func link(registry credential.Registry, dryRun bool) (string, error) {
 }
 
 func key(registry credential.Registry) string { return "credential.https://" + registry.Host }
+
+func hasHelper(registry credential.Registry) (bool, error) {
+	helpers, err := read("--get-all", key(registry)+".helper")
+	return slices.Contains(helpers, "!"+helper), err
+}
+
+// usesPath returns "true", "false", or no text when it is not set.
+func usesPath(registry credential.Registry) (string, error) {
+	values, err := read("--type=bool", "--get", key(registry)+".UseHttpPath")
+	return strings.Join(values, ""), err
+}
+
+// read also covers the files that the settings include.
+func read(args ...string) ([]string, error) {
+	return config(append([]string{"--includes"}, args...)...)
+}
 
 // config returns the lines that "git config" prints, and none when a setting does not exist.
 func config(args ...string) ([]string, error) {

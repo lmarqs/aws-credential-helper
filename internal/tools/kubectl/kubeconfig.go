@@ -87,9 +87,16 @@ func (k *kubeconfig) find(section, name string) *yaml.Node {
 
 func (k *kubeconfig) has(section, name string) bool { return k.find(section, name) != nil }
 
-func (k *kubeconfig) isLinked(name string) bool {
-	command := value(value(value(k.find("users", name), "user"), "exec"), "command")
-	return k.has("contexts", name) && command != nil && command.Value == helper
+// isLinked checks the whole chain, so that a token never goes to a cluster other than the one in the settings.
+func (k *kubeconfig) isLinked(cluster credential.Cluster) bool {
+	context := value(k.find("contexts", cluster.Name), "context")
+	arn := strings.Split(scalar(context, "cluster"), ":")
+	exec := value(value(k.find("users", cluster.Name), "user"), "exec")
+	args := value(exec, "args")
+	return scalar(context, "user") == cluster.Name &&
+		len(arn) == 6 && arn[2] == "eks" && arn[3] == cluster.Region && arn[5] == "cluster/"+cluster.Name &&
+		scalar(exec, "command") == helper &&
+		args != nil && len(args.Content) == 1 && args.Content[0].Value == cluster.Name
 }
 
 func (k *kubeconfig) add(name string, address credential.ClusterAddress) error {
@@ -144,6 +151,13 @@ func (k *kubeconfig) text() (string, error) {
 func node(content any) (*yaml.Node, error) {
 	var built yaml.Node
 	return &built, built.Encode(content)
+}
+
+func scalar(mapping *yaml.Node, key string) string {
+	if found := value(mapping, key); found != nil {
+		return found.Value
+	}
+	return ""
 }
 
 // value returns the value of a key, or nil. A nil mapping has no keys.

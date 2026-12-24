@@ -73,7 +73,8 @@ aws-credential-helper link
 go test ./...
 ```
 
-- A misspelled key in the settings is an error, and so are two clusters with the same name.
+- These are errors in the settings: a misspelled key, two clusters with the same name, and one host with two profiles.
+- It never asks for a code, so a profile with `mfa_serial` does not work unless the shell is already logged in.
 - Without an AWS login, a tool can wait about five seconds, because the SDK also looks for the login of an EC2 machine.
 
 ## Tools
