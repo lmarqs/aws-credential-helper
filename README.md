@@ -4,8 +4,7 @@ Gives Docker, Helm, pnpm, uv, kubectl and Git the temporary AWS passwords they n
 `docker login` or `aws codeartifact login`. Each tool calls a helper when it needs a password, and the helper gets one
 from AWS with the login that the shell already has. It never signs in for you.
 
-Proof of concept, used so far only on macOS. It is one program with several names, and needs neither the AWS CLI nor
-`aws-vault`.
+It runs on Linux and macOS. It is one program with several names, and needs neither the AWS CLI nor `aws-vault`.
 
 ## Set it up
 
